@@ -24,7 +24,7 @@ input {
         // Keyboard repeat settings
         // repeat-delay: milliseconds before repeat starts (default: 600)
         // repeat-rate: repeats per second (default: 25)
-        repeat-delay 250
+        repeat-delay 300
         repeat-rate 50
 
         // Enable numlock on startup, omitting this setting disables it.
@@ -51,7 +51,7 @@ input {
     mouse {
     //     // off
     //     // natural-scroll
-        accel-speed -0.6
+        accel-speed -0.3
         accel-profile "flat"
     //     // scroll-method "no-scroll"
     }
@@ -81,21 +81,12 @@ input {
 // Find more information on the wiki:
 // https://yalter.github.io/niri/Configuration:-Outputs
 // Remember to uncomment the node by removing "/-"!
-// Display configuration migrated from River WM
-// DP-1: Primary 4K display at 2.4x scale
-output "DP-1" {
+// Active Sway output; other connected monitors use automatic placement.
+output "DP-2" {
     mode "3840x2160@60"
-    scale 2.4
+    scale 2
     transform "normal"
     position x=0 y=0
-}
-
-// HDMI-A-1: Secondary 1440p display, portrait mode
-output "HDMI-A-1" {
-    mode "2560x1440@60"
-    scale 1.6
-    transform "270"
-    position x=1600 y=0
 }
 
 /-output "eDP-1" {
@@ -134,7 +125,9 @@ output "HDMI-A-1" {
 // https://yalter.github.io/niri/Configuration:-Layout
 layout {
     // Set gaps around windows in logical pixels.
-    gaps 0
+    gaps 2
+    background-color "#002b36"
+    default-column-display "tabbed"
 
     // When to center a column when changing focus, options are:
     // - "never", default behavior, focusing an off-screen column will keep at the left
@@ -218,14 +211,12 @@ layout {
     border {
         // The settings are the same as for the focus ring.
         // If you enable the border, you probably want to disable the focus ring.
-        off
-
-        width 4
-        active-color "#ffc87f"
-        inactive-color "#505050"
+        width 2
+        active-color "#93a1a1"
+        inactive-color "#586e75"
 
         // Color of the border around windows that request your attention.
-        urgent-color "#9b0000"
+        urgent-color "#dc322f"
 
         // Gradients can use a few different interpolation color spaces.
         // For example, this is a pastel rainbow gradient via in="oklch longer hue".
@@ -290,10 +281,17 @@ layout {
 // which may be more convenient to use.
 // See the binds section below for more spawn examples.
 
-// Startup applications migrated from River WM
+environment {
+    GBM_BACKEND "nvidia-drm"
+    __GLX_VENDOR_LIBRARY_NAME "nvidia"
+    QT_QPA_PLATFORM "wayland"
+    QT_WAYLAND_DISABLE_WINDOWDECORATION "1"
+    MOZ_ENABLE_WAYLAND "1"
+    SDL_VIDEODRIVER "wayland"
+}
 
 // XDG portal setup for Wayland (run first)
-spawn-sh-at-startup "dbus-update-activation-environment --systemd DISPLAY WAYLAND_DISPLAY"
+spawn-sh-at-startup "dbus-update-activation-environment --systemd WAYLAND_DISPLAY NIRI_SOCKET XDG_CURRENT_DESKTOP && systemctl --user restart xdg-desktop-portal"
 
 // SSH tunnels for proxy (1080) and V2Raya (2017) now managed by systemd user service
 // Service: ssh-tunnel-remote.service
@@ -305,7 +303,8 @@ spawn-sh-at-startup "pkill fcitx5 || true; sleep 0.5; fcitx5 -d"
 
 // Start waybar status bar
 // Kill existing instance first, then start
-spawn-sh-at-startup "pkill waybar || true; sleep 0.5; waybar &"
+spawn-sh-at-startup "pkill waybar || true; sleep 0.5; exec waybar -c ~/.config/niri/waybar.jsonc"
+spawn-sh-at-startup "exec ~/.config/niri/workspace watch"
 
 // To run a shell command (with variables, pipes, etc.), use spawn-sh-at-startup:
 // spawn-sh-at-startup "qs -c ~/source/qs/MyAwesomeShell"
@@ -325,7 +324,7 @@ hotkey-overlay {
 // You can change the path where screenshots are saved.
 // A ~ at the front will be expanded to the home directory.
 // The path is formatted with strftime(3) to give you the screenshot date and time.
-screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
+screenshot-path null
 
 // You can also set this to null to disable saving screenshots to disk.
 // screenshot-path null
@@ -388,6 +387,7 @@ window-rule {
 // Godot game project development - float by default
 window-rule {
     match app-id="gdcv"
+    match app-id="^float"
     open-floating true
 }
 
@@ -396,8 +396,8 @@ window-rule {
     match app-id="wshowkeys_rs"
     open-floating true
     default-column-width { fixed 300; }
-    // Note: Niri doesn't support open-at-position, dimensions height, or no-focus-on-create
-    // Original River config: position 20 750, dimensions 300 80, -no-float-on-create
+    default-window-height { fixed 80; }
+    default-floating-position x=20 y=750 relative-to="top-left"
 }
 
 binds {
@@ -416,8 +416,8 @@ binds {
     Mod+Shift+Slash hotkey-overlay-title="Show keymaps help" { show-hotkey-overlay; }
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
-    Mod+T hotkey-overlay-title="Open a Terminal: alacritty" { spawn "alacritty"; }
-    Mod+Space hotkey-overlay-title="Run an Application: fuzzel" { spawn "fuzzel"; }
+    Mod+T hotkey-overlay-title="Open foot" { spawn "foot"; }
+    Mod+Space hotkey-overlay-title="Launch an application" { spawn "env" "GTK_IM_MODULE=fcitx" "QT_IM_MODULE=fcitx" "XMODIFIERS=@im=fcitx" "rofi" "-show" "drun" "-show-icons"; }
     Super+Alt+L hotkey-overlay-title="Lock the Screen: swaylock" { spawn "swaylock"; }
 
     // Use spawn-sh to run a shell command. Do this if you need pipes, multiple commands, etc.
@@ -428,16 +428,17 @@ binds {
     // Example volume keys mappings for PipeWire & WirePlumber.
     // The allow-when-locked=true property makes them work even when the session is locked.
     // Using spawn-sh allows to pass multiple arguments together with the command.
-    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1+"; }
-    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1-"; }
+    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
     XF86AudioMute        allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
     XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
 
     // Example brightness key mappings for brightnessctl.
     // You can use regular spawn with multiple arguments too (to avoid going through "sh"),
     // but you need to manually put each argument in separate "" quotes.
-    XF86MonBrightnessUp allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "+10%"; }
-    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "--class=backlight" "set" "10%-"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn "brightnessctl" "set" "+5%"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "set" "5%-"; }
+    XF86Eject { spawn "eject" "-T"; }
 
     // Media control keys for playerctl
     XF86AudioMedia allow-when-locked=true { spawn "playerctl" "play-pause"; }
@@ -461,35 +462,35 @@ binds {
     Mod+K     { focus-window-up; }
     Mod+L     { focus-column-right; }
 
-    Mod+Ctrl+Left  { move-column-left; }
-    Mod+Ctrl+Down  { move-window-down; }
-    Mod+Ctrl+Up    { move-window-up; }
-    Mod+Ctrl+Right { move-column-right; }
-    Mod+Ctrl+H     { move-column-left; }
-    Mod+Ctrl+J     { move-window-down; }
-    Mod+Ctrl+K     { move-window-up; }
-    Mod+Ctrl+L     { move-column-right; }
-
-    // Alternative commands that move across workspaces when reaching
-    // the first or last window in a column.
-    // Mod+J     { focus-window-or-workspace-down; }
-    // Mod+K     { focus-window-or-workspace-up; }
-    // Mod+Ctrl+J     { move-window-down-or-to-workspace-down; }
-    // Mod+Ctrl+K     { move-window-up-or-to-workspace-up; }
+    // Ctrl crosses a boundary: regroup a window horizontally or switch workspace vertically.
+    Mod+Ctrl+Left  { consume-or-expel-window-left; }
+    Mod+Ctrl+Down  { focus-workspace-down; }
+    Mod+Ctrl+Up    { focus-workspace-up; }
+    Mod+Ctrl+Right { consume-or-expel-window-right; }
+    Mod+Ctrl+H     { consume-or-expel-window-left; }
+    Mod+Ctrl+J     { focus-workspace-down; }
+    Mod+Ctrl+K     { focus-workspace-up; }
+    Mod+Ctrl+L     { consume-or-expel-window-right; }
 
     Mod+Home { focus-column-first; }
     Mod+End  { focus-column-last; }
-    Mod+Ctrl+Home { move-column-to-first; }
-    Mod+Ctrl+End  { move-column-to-last; }
+    Mod+Shift+Home { move-column-to-first; }
+    Mod+Shift+End  { move-column-to-last; }
 
-    Mod+Shift+Left  { focus-monitor-left; }
-    Mod+Shift+Down  { focus-monitor-down; }
-    Mod+Shift+Up    { focus-monitor-up; }
-    Mod+Shift+Right { focus-monitor-right; }
-    Mod+Shift+H     { focus-monitor-left; }
-    Mod+Shift+J     { focus-monitor-down; }
-    Mod+Shift+K     { focus-monitor-up; }
-    Mod+Shift+L     { focus-monitor-right; }
+    // Shift reorders columns horizontally and windows vertically.
+    Mod+Shift+Left  { move-column-left; }
+    Mod+Shift+Down  { move-window-down; }
+    Mod+Shift+Up    { move-window-up; }
+    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+H     { move-column-left; }
+    Mod+Shift+J     { move-window-down; }
+    Mod+Shift+K     { move-window-up; }
+    Mod+Shift+L     { move-column-right; }
+
+    Mod+Alt+Left  { focus-monitor-left; }
+    Mod+Alt+Down  { focus-monitor-down; }
+    Mod+Alt+Up    { focus-monitor-up; }
+    Mod+Alt+Right { focus-monitor-right; }
 
     Mod+Shift+Ctrl+Left  { move-column-to-monitor-left; }
     Mod+Shift+Ctrl+Down  { move-column-to-monitor-down; }
@@ -510,12 +511,8 @@ binds {
 
     Mod+Page_Down      { focus-workspace-down; }
     Mod+Page_Up        { focus-workspace-up; }
-    Mod+U              { focus-workspace-down; }
-    Mod+I              { focus-workspace-up; }
     Mod+Ctrl+Page_Down { move-column-to-workspace-down; }
     Mod+Ctrl+Page_Up   { move-column-to-workspace-up; }
-    Mod+Ctrl+U         { move-column-to-workspace-down; }
-    Mod+Ctrl+I         { move-column-to-workspace-up; }
 
     // Alternatively, there are commands to move just a single window:
     // Mod+Ctrl+Page_Down { move-window-to-workspace-down; }
@@ -523,8 +520,7 @@ binds {
 
     Mod+Shift+Page_Down { move-workspace-down; }
     Mod+Shift+Page_Up   { move-workspace-up; }
-    Mod+Shift+U         { move-workspace-down; }
-    Mod+Shift+I         { move-workspace-up; }
+    Mod+Shift+I         { spawn-sh "~/.config/niri/toggle-audio2text.sh"; }
 
     // Similarly, you can bind touchpad scroll "ticks".
     // Touchpad scrolling is continuous, so for these binds it is split into
@@ -535,54 +531,53 @@ binds {
     // Mod+TouchpadScrollDown { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.02+"; }
     // Mod+TouchpadScrollUp   { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.02-"; }
 
-    // You can refer to workspaces by index. However, keep in mind that
-    // niri is a dynamic workspace system, so these commands are kind of
-    // "best effort". Trying to refer to a workspace index bigger than
-    // the current workspace count will instead refer to the bottommost
-    // (empty) workspace.
-    //
-    // For example, with 2 workspaces + 1 empty, indices 3, 4, 5 and so on
-    // will all refer to the 3rd workspace.
-    Mod+1 { focus-workspace 1; }
-    Mod+2 { focus-workspace 2; }
-    Mod+3 { focus-workspace 3; }
-    Mod+4 { focus-workspace 4; }
-    Mod+5 { focus-workspace 5; }
-    Mod+6 { focus-workspace 6; }
-    Mod+7 { focus-workspace 7; }
-    Mod+8 { focus-workspace 8; }
-    Mod+9 { focus-workspace 9; }
-    Mod+Ctrl+1 { move-column-to-workspace 1; }
-    Mod+Ctrl+2 { move-column-to-workspace 2; }
-    Mod+Ctrl+3 { move-column-to-workspace 3; }
-    Mod+Ctrl+4 { move-column-to-workspace 4; }
-    Mod+Ctrl+5 { move-column-to-workspace 5; }
-    Mod+Ctrl+6 { move-column-to-workspace 6; }
-    Mod+Ctrl+7 { move-column-to-workspace 7; }
-    Mod+Ctrl+8 { move-column-to-workspace 8; }
-    Mod+Ctrl+9 { move-column-to-workspace 9; }
+    // Numeric labels are created on demand, independently of physical position.
+    Mod+1 { spawn-sh "~/.config/niri/workspace focus 1"; }
+    Mod+2 { spawn-sh "~/.config/niri/workspace focus 2"; }
+    Mod+3 { spawn-sh "~/.config/niri/workspace focus 3"; }
+    Mod+4 { spawn-sh "~/.config/niri/workspace focus 4"; }
+    Mod+5 { spawn-sh "~/.config/niri/workspace focus 5"; }
+    Mod+6 { spawn-sh "~/.config/niri/workspace focus 6"; }
+    Mod+7 { spawn-sh "~/.config/niri/workspace focus 7"; }
+    Mod+8 { spawn-sh "~/.config/niri/workspace focus 8"; }
+    Mod+9 { spawn-sh "~/.config/niri/workspace focus 9"; }
+    Mod+0 { spawn-sh "~/.config/niri/workspace focus 10"; }
+    Mod+Tab { focus-workspace-previous; }
 
-    // Alternatively, there are commands to move just a single window:
-    // Mod+Ctrl+1 { move-window-to-workspace 1; }
+    Mod+Shift+1 { spawn-sh "~/.config/niri/workspace send 1"; }
+    Mod+Shift+2 { spawn-sh "~/.config/niri/workspace send 2"; }
+    Mod+Shift+3 { spawn-sh "~/.config/niri/workspace send 3"; }
+    Mod+Shift+4 { spawn-sh "~/.config/niri/workspace send 4"; }
+    Mod+Shift+5 { spawn-sh "~/.config/niri/workspace send 5"; }
+    Mod+Shift+6 { spawn-sh "~/.config/niri/workspace send 6"; }
+    Mod+Shift+7 { spawn-sh "~/.config/niri/workspace send 7"; }
+    Mod+Shift+8 { spawn-sh "~/.config/niri/workspace send 8"; }
+    Mod+Shift+9 { spawn-sh "~/.config/niri/workspace send 9"; }
+    Mod+Shift+0 { spawn-sh "~/.config/niri/workspace send 10"; }
 
-    // Switches focus between the current and the previous workspace.
-    // Mod+Tab { focus-workspace-previous; }
+    Mod+Ctrl+1 { spawn-sh "~/.config/niri/workspace follow 1"; }
+    Mod+Ctrl+2 { spawn-sh "~/.config/niri/workspace follow 2"; }
+    Mod+Ctrl+3 { spawn-sh "~/.config/niri/workspace follow 3"; }
+    Mod+Ctrl+4 { spawn-sh "~/.config/niri/workspace follow 4"; }
+    Mod+Ctrl+5 { spawn-sh "~/.config/niri/workspace follow 5"; }
+    Mod+Ctrl+6 { spawn-sh "~/.config/niri/workspace follow 6"; }
+    Mod+Ctrl+7 { spawn-sh "~/.config/niri/workspace follow 7"; }
+    Mod+Ctrl+8 { spawn-sh "~/.config/niri/workspace follow 8"; }
+    Mod+Ctrl+9 { spawn-sh "~/.config/niri/workspace follow 9"; }
+    Mod+Ctrl+0 { spawn-sh "~/.config/niri/workspace follow 10"; }
 
-    // The following binds move the focused window in and out of a column.
-    // If the window is alone, they will consume it into the nearby column to the side.
-    // If the window is already in a column, they will expel it out.
-    Mod+BracketLeft  { consume-or-expel-window-left; }
-    Mod+BracketRight { consume-or-expel-window-right; }
-
-    // Consume one window from the right to the bottom of the focused column.
-    Mod+Comma  { consume-window-into-column; }
-    // Expel the bottom window from the focused column to the right.
-    Mod+Period { expel-window-from-column; }
+    Mod+BracketLeft  { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
+    Mod+BracketRight { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"; }
+    Mod+Backslash { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
+    Mod+Comma  { spawn "playerctl" "previous"; }
+    Mod+Period { spawn "playerctl" "next"; }
+    Mod+Slash  { spawn "playerctl" "play-pause"; }
 
     Mod+R { switch-preset-column-width; }
     // Cycling through the presets in reverse order is also possible.
     // Mod+R { switch-preset-column-width-back; }
-    Mod+Shift+R { switch-preset-window-height; }
+    Mod+Shift+R { spawn "niri" "msg" "action" "load-config-file"; }
+    Mod+Shift+C { spawn "niri" "msg" "action" "load-config-file"; }
     Mod+Ctrl+R { reset-window-height; }
     Mod+F { maximize-column; }
     Mod+Shift+F { fullscreen-window; }
@@ -613,6 +608,8 @@ binds {
 
     // Move the focused window between the floating and the tiling layout.
     Mod+V       { toggle-window-floating; }
+    Mod+Shift+Space { toggle-window-floating; }
+    Mod+Ctrl+Space { switch-focus-between-floating-and-tiling; }
     Mod+Shift+V { switch-focus-between-floating-and-tiling; }
 
     // Toggle tabbed column display mode.
@@ -628,7 +625,7 @@ binds {
     // Mod+Space       { switch-layout "next"; }
     // Mod+Shift+Space { switch-layout "prev"; }
 
-    Mod+S { screenshot; }
+    Mod+P { screenshot; }
     Ctrl+Print { screenshot-screen; }
     Alt+Print { screenshot-window; }
 
@@ -646,8 +643,6 @@ binds {
     Mod+Shift+E { quit; }
     Ctrl+Alt+Delete { quit; }
 
-    // Powers off the monitors. To turn them back on, do any input like
-    // moving the mouse or pressing any other key.
-    Mod+Shift+P { power-off-monitors; }
+    Mod+Shift+P { spawn-sh "mkdir -p ~/Pictures && niri msg action screenshot --path \"$HOME/Pictures/Screenshot-$(date +%Y%m%d-%H%M%S).png\""; }
 
 }

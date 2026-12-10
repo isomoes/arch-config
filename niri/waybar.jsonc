@@ -1,0 +1,13 @@
+{
+  "modules-left": ["niri/workspaces"],
+  "modules-center": ["niri/window"],
+  "niri/workspaces": {
+    "format": "{value}",
+    "display-condition": "keep-named"
+  },
+  "niri/window": {
+    "format": "{title}",
+    "max-length": 50
+  },
+  "include": ["~/.config/waybar/config.jsonc"]
+}

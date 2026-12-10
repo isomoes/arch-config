@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Use stable, on-demand workspace numbers with niri's dynamic layout."""
+
+import fcntl
+import json
+import os
+from pathlib import Path
+import socket
+import sys
+
+
+SOCKET = os.environ["NIRI_SOCKET"]
+NUMBERS = tuple(map(str, range(1, 11)))
+
+
+def connect():
+    client = socket.socket(socket.AF_UNIX)
+    client.connect(SOCKET)
+    return client
+
+
+def request(message):
+    with connect() as client, client.makefile("rb") as stream:
+        client.sendall(json.dumps(message).encode() + b"\n")
+        reply = json.loads(stream.readline())
+        if "Err" in reply:
+            raise RuntimeError(reply["Err"])
+        return reply["Ok"]
+
+
+def action(kind, **fields):
+    request({"Action": {kind: fields}})
+
+
+def name_workspace(ws, number):
+    action("SetWorkspaceName", workspace={"Id": ws["id"]}, name=number)
+
+
+def reconcile():
+    workspaces = request("Workspaces")["Workspaces"]
+    used = {ws["name"] for ws in workspaces}
+    for ws in workspaces:
+        if ws["name"] in NUMBERS and not ws["is_active"] and ws["active_window_id"] is None:
+            action("UnsetWorkspaceName", reference={"Id": ws["id"]})
+            used.remove(ws["name"])
+
+    # Windows opened without a number shortcut still need a stable bar label.
+    available = (number for number in NUMBERS if number not in used)
+    for ws in sorted(workspaces, key=lambda ws: (not ws["is_focused"], ws["idx"])):
+        if ws["name"] is None and ws["active_window_id"] is not None:
+            number = next(available, None)
+            if number is None:
+                break
+            name_workspace(ws, number)
+
+
+def select(mode, number):
+    workspaces = request("Workspaces")["Workspaces"]
+    current = next(ws for ws in workspaces if ws["is_focused"])
+    window = current["active_window_id"]
+    if mode != "focus" and window is None:
+        return
+    target = next((ws for ws in workspaces if ws["name"] == number), None)
+    if target is None:
+        empty = [ws for ws in workspaces if ws["output"] == current["output"]
+                 and ws["name"] is None and ws["active_window_id"] is None]
+        target = max(empty, key=lambda ws: ws["idx"])
+        name_workspace(target, number)
+    ref = {"Id": target["id"]}
+    if mode == "focus":
+        action("FocusWorkspace", reference=ref)
+    else:
+        action("MoveWindowToWorkspace", reference=ref, window_id=window, focus=mode == "follow")
+
+
+def locked(operation, *args):
+    # Cleanup must not reclaim an empty target between naming and focusing it.
+    with open(SOCKET + ".workspaces.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        operation(*args)
+
+
+def watch():
+    with connect() as client, client.makefile("rb") as stream:
+        client.sendall(b'"EventStream"\n')
+        for line in stream:
+            event = json.loads(line)
+            if event.keys() & {"WorkspacesChanged", "WorkspaceActivated", "WorkspaceActiveWindowChanged"}:
+                locked(reconcile)
+
+
+if sys.argv[1:] == ["watch"]:
+    watch()
+elif len(sys.argv) == 3 and sys.argv[1] in {"focus", "send", "follow"} and sys.argv[2] in NUMBERS:
+    locked(select, *sys.argv[1:])
+else:
+    sys.exit(f"usage: {Path(sys.argv[0]).name} watch | (focus|send|follow) NUMBER")
