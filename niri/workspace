@@ -3,29 +3,12 @@
 
 import fcntl
 import json
-import os
 from pathlib import Path
-import socket
 import sys
 
+from niri_ipc import SOCKET, connect, request
 
-SOCKET = os.environ["NIRI_SOCKET"]
 NUMBERS = tuple(map(str, range(1, 11)))
-
-
-def connect():
-    client = socket.socket(socket.AF_UNIX)
-    client.connect(SOCKET)
-    return client
-
-
-def request(message):
-    with connect() as client, client.makefile("rb") as stream:
-        client.sendall(json.dumps(message).encode() + b"\n")
-        reply = json.loads(stream.readline())
-        if "Err" in reply:
-            raise RuntimeError(reply["Err"])
-        return reply["Ok"]
 
 
 def action(kind, **fields):

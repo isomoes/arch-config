@@ -5,8 +5,10 @@ After=graphical-session-pre.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/keepassxc --keyfile %h/.ssh/keypassxc --minimized %h/.config/keepassxc/Passwords.kdbx
-Restart=always
+ExecStart=/usr/bin/keepassxc --pw-stdin --keyfile %h/.ssh/keypassxc --minimized %h/.config/keepassxc/Passwords.kdbx
+StandardInput=data
+StandardInputData=Cg==
+Restart=on-failure
 RestartSec=3
 
 [Install]

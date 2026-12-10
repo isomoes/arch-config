@@ -282,6 +282,8 @@ layout {
 // See the binds section below for more spawn examples.
 
 environment {
+    XDG_CURRENT_DESKTOP "niri"
+    XDG_SESSION_TYPE "wayland"
     GBM_BACKEND "nvidia-drm"
     __GLX_VENDOR_LIBRARY_NAME "nvidia"
     QT_QPA_PLATFORM "wayland"
@@ -291,7 +293,7 @@ environment {
 }
 
 // XDG portal setup for Wayland (run first)
-spawn-sh-at-startup "dbus-update-activation-environment --systemd WAYLAND_DISPLAY NIRI_SOCKET XDG_CURRENT_DESKTOP && systemctl --user restart xdg-desktop-portal"
+spawn-sh-at-startup "dbus-update-activation-environment --systemd WAYLAND_DISPLAY NIRI_SOCKET XDG_CURRENT_DESKTOP XDG_SESSION_TYPE && systemctl --user restart xdg-desktop-portal-gnome && systemctl --user restart xdg-desktop-portal"
 
 // SSH tunnels for proxy (1080) and V2Raya (2017) now managed by systemd user service
 // Service: ssh-tunnel-remote.service
@@ -311,8 +313,7 @@ spawn-sh-at-startup "exec ~/.config/niri/workspace watch"
 
 hotkey-overlay {
     hide-not-bound
-    // Uncomment this line to disable the "Important Hotkeys" pop-up at startup.
-    // skip-at-startup
+    skip-at-startup
 }
 
 // Uncomment this line to ask the clients to omit their client-side decorations if possible.
@@ -374,6 +375,12 @@ window-rule {
 
     // Use this instead if you want them visible on third-party screenshot tools.
     // block-out-from "screencast"
+}
+
+// Mask WeChat, its mini programs, and QQ in screencasts.
+window-rule {
+    match app-id=r#"(?i)^(com\.tencent\.)?(wechat|wechatappex|qq)$"#
+    block-out-from "screencast"
 }
 
 // Example: enable rounded corners for all windows.
@@ -559,13 +566,13 @@ binds {
     Mod+Ctrl+R { reset-window-height; }
     Mod+F { maximize-column; }
     Mod+Shift+F { fullscreen-window; }
-    Mod+B hotkey-overlay-title="Toggle side-by-side comparison" { spawn-sh "python3 ~/.config/niri/compare-layout"; }
+    Mod+B repeat=false hotkey-overlay-title="Toggle side-by-side comparison" { spawn-sh "exec python3 ~/.config/niri/compare-layout"; }
 
     // Expand the focused column to space not taken up by other fully visible columns.
     // Makes the column "fill the rest of the space".
     Mod+Ctrl+F { expand-column-to-available-width; }
 
-    Mod+C { center-column; }
+    Mod+C repeat=false hotkey-overlay-title="Center column and leave comparison" { spawn-sh "exec python3 ~/.config/niri/compare-layout center"; }
 
     // Center all fully visible columns on screen.
     Mod+Ctrl+C { center-visible-columns; }

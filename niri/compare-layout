@@ -6,7 +6,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 
+from niri_ipc import SOCKET, connect, request
 
 config = Path(__file__).with_name("config.kdl").resolve()
 runtime = Path(os.environ["NIRI_SOCKET"] + ".compare")
@@ -22,28 +24,91 @@ def action(*args):
     subprocess.run(["niri", "msg", "action", *map(str, args)], check=True)
 
 
-def restore():
-    action("load-config-file", "--path", config)
-    tiled = {w["id"] for w in query("windows") if not w["is_floating"]}
-    for window_id, width in json.loads(state.read_text()):
+def save(active):
+    temporary = state.with_suffix(".tmp")
+    temporary.write_text(json.dumps(active))
+    temporary.replace(state)
+
+
+def apply_layout(active, clear_name=None):
+    path = config
+    if active or clear_name is not None:
+        lines = [f"include {json.dumps(str(config), ensure_ascii=False)}"]
+        if clear_name is not None:
+            # A named declaration without a layout explicitly clears the override.
+            lines.append(f"workspace {json.dumps(clear_name, ensure_ascii=False)}")
+        for entry in active.values():
+            name = json.dumps(entry["name"], ensure_ascii=False)
+            lines.append(f'workspace {name} {{ layout {{ center-focused-column "never"; }}; }}')
+        path = override if clear_name is None else runtime / "restore.kdl"
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text("\n".join(lines) + "\n")
+        temporary.replace(path)
+    # The action only queues a reload. Consume the initial snapshot before
+    # requesting it, then wait for completion before touching names or focus.
+    with connect() as client, client.makefile("rb") as events:
+        client.settimeout(5)
+        client.sendall(b'"EventStream"\n')
+        snapshots = (event["ConfigLoaded"] for line in events
+                     if "ConfigLoaded" in (event := json.loads(line)))
+        next(snapshots)
+        action("load-config-file", "--path", path)
+        if next(snapshots)["failed"]:
+            raise RuntimeError(f"niri could not load {path}")
+
+
+def restore(active, workspace):
+    key = str(workspace["id"])
+    entry = active[key]
+    remaining = active.copy()
+    del remaining[key]
+    # niri orphans removed names before updating their layout. Clear the live
+    # override first, then return ownership of the name to the workspace helper.
+    with open(SOCKET + ".workspaces.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        apply_layout(remaining, clear_name=entry["name"])
+        apply_layout(remaining)
+        if not entry.get("temporary_name"):
+            request({"Action": {"SetWorkspaceName": {
+                "workspace": {"Id": workspace["id"]}, "name": entry["name"]}}})
+    tiled = {w["id"] for w in query("windows")
+             if w["workspace_id"] == workspace["id"] and not w["is_floating"]}
+    for window_id, width in entry["widths"]:
         if window_id in tiled:
             action("set-window-width", "--id", window_id, width)
-    # Restoring the focus policy alone can leave the viewport at its old offset.
-    action("center-column")
-    state.unlink()
+    save(remaining)
+    if any(ws["is_focused"] and ws["id"] == workspace["id"] for ws in query("workspaces")):
+        action("center-column")
 
 
 def toggle():
-    if state.exists():
-        restore()
+    workspaces = query("workspaces")
+    workspace = next(ws for ws in workspaces if ws["is_focused"])
+    key = str(workspace["id"])
+    active = json.loads(state.read_text()) if state.exists() else {}
+    if isinstance(active, list):
+        # Older sessions stored only the width list and the name in the overlay.
+        name = json.loads(override.read_text().splitlines()[1].removeprefix("workspace ").removesuffix(" {"))
+        active = {str(ws["id"]): {"name": name, "widths": active}
+                  for ws in workspaces if ws["name"] == name}
+        apply_layout(active)
+        save(active)
+    names = {str(ws["id"]): ws["name"] for ws in workspaces}
+    live = {k: entry for k, entry in active.items() if names.get(k) == entry["name"]}
+    if live != active:
+        apply_layout(live)
+        save(live)
+    active = live
+    if key in active:
+        restore(active, workspace)
+        return
+    if sys.argv[1:] == ["center"]:
+        action("center-column")
         return
 
     windows = query("windows")
     current = next((w for w in windows if w["is_focused"]), None)
-    if not current or not current["layout"]["pos_in_scrolling_layout"]:
-        return
-    workspace = next(ws for ws in query("workspaces") if ws["id"] == current["workspace_id"])
-    if not workspace["name"]:
+    if not current or current["workspace_id"] != workspace["id"] or not current["layout"]["pos_in_scrolling_layout"]:
         return
     column = current["layout"]["pos_in_scrolling_layout"][0]
     columns = {}
@@ -58,29 +123,30 @@ def toggle():
     neighbor = min(neighbors, key=lambda w: w["layout"]["pos_in_scrolling_layout"][1])
     pair = (current, neighbor)
 
-    # Overlay just this workspace's layout on the normal, still-editable config.
-    override.write_text(
-        f"include {json.dumps(str(config), ensure_ascii=False)}\n"
-        f"workspace {json.dumps(workspace['name'], ensure_ascii=False)} {{\n"
-        '    layout { center-focused-column "never"; }\n}\n'
-    )
-    saved = [(w["id"], w["layout"]["window_size"][0]) for w in pair]
-    temporary = state.with_suffix(".tmp")
-    temporary.write_text(json.dumps(saved))
-    temporary.replace(state)
+    name = workspace["name"]
+    if name is None:
+        name = f"compare-{key}"
+        action("set-workspace-name", name)
+    active[key] = {"name": name, "temporary_name": workspace["name"] is None,
+                   "widths": [(w["id"], w["layout"]["window_size"][0]) for w in pair]}
+    save(active)
     try:
-        action("load-config-file", "--path", override)
+        apply_layout(active)
         for window in pair:
             action("set-window-width", "--id", window["id"], "50%")
         # Bring both halves into view, then give focus back to the original app.
         for window in (neighbor, current):
             action("focus-window", "--id", window["id"])
     except subprocess.CalledProcessError:
-        restore()
+        restore(active, workspace)
         raise
 
 
-runtime.mkdir(mode=0o700, exist_ok=True)
-with (runtime / "lock").open("a") as lock:
-    fcntl.flock(lock, fcntl.LOCK_EX)
-    toggle()
+if __name__ == "__main__":
+    runtime.mkdir(mode=0o700, exist_ok=True)
+    with (runtime / "lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit(0)
+        toggle()
