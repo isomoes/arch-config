@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Toggle a half-width comparison with the adjacent tiled column."""
+
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+
+
+config = Path(__file__).with_name("config.kdl").resolve()
+runtime = Path(os.environ["NIRI_SOCKET"] + ".compare")
+override = runtime / "config.kdl"
+state = runtime / "widths.json"
+
+
+def query(subject):
+    return json.loads(subprocess.check_output(["niri", "msg", "-j", subject]))
+
+
+def action(*args):
+    subprocess.run(["niri", "msg", "action", *map(str, args)], check=True)
+
+
+def restore():
+    action("load-config-file", "--path", config)
+    tiled = {w["id"] for w in query("windows") if not w["is_floating"]}
+    for window_id, width in json.loads(state.read_text()):
+        if window_id in tiled:
+            action("set-window-width", "--id", window_id, width)
+    # Restoring the focus policy alone can leave the viewport at its old offset.
+    action("center-column")
+    state.unlink()
+
+
+def toggle():
+    if state.exists():
+        restore()
+        return
+
+    windows = query("windows")
+    current = next((w for w in windows if w["is_focused"]), None)
+    if not current or not current["layout"]["pos_in_scrolling_layout"]:
+        return
+    workspace = next(ws for ws in query("workspaces") if ws["id"] == current["workspace_id"])
+    if not workspace["name"]:
+        return
+    column = current["layout"]["pos_in_scrolling_layout"][0]
+    columns = {}
+    for window in windows:
+        pos = window["layout"]["pos_in_scrolling_layout"]
+        if window["workspace_id"] == workspace["id"] and pos:
+            columns.setdefault(pos[0], []).append(window)
+    neighbors = columns.get(column + 1) or columns.get(column - 1)
+    if not neighbors:
+        subprocess.run(["notify-send", "niri", "Comparison needs two adjacent tiled columns."])
+        return
+    neighbor = min(neighbors, key=lambda w: w["layout"]["pos_in_scrolling_layout"][1])
+    pair = (current, neighbor)
+
+    # Overlay just this workspace's layout on the normal, still-editable config.
+    override.write_text(
+        f"include {json.dumps(str(config), ensure_ascii=False)}\n"
+        f"workspace {json.dumps(workspace['name'], ensure_ascii=False)} {{\n"
+        '    layout { center-focused-column "never"; }\n}\n'
+    )
+    saved = [(w["id"], w["layout"]["window_size"][0]) for w in pair]
+    temporary = state.with_suffix(".tmp")
+    temporary.write_text(json.dumps(saved))
+    temporary.replace(state)
+    try:
+        action("load-config-file", "--path", override)
+        for window in pair:
+            action("set-window-width", "--id", window["id"], "50%")
+        # Bring both halves into view, then give focus back to the original app.
+        for window in (neighbor, current):
+            action("focus-window", "--id", window["id"])
+    except subprocess.CalledProcessError:
+        restore()
+        raise
+
+
+runtime.mkdir(mode=0o700, exist_ok=True)
+with (runtime / "lock").open("a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    toggle()

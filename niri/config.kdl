@@ -127,7 +127,7 @@ layout {
     // Set gaps around windows in logical pixels.
     gaps 2
     background-color "#002b36"
-    default-column-display "tabbed"
+    default-column-display "normal"
 
     // When to center a column when changing focus, options are:
     // - "never", default behavior, focusing an off-screen column will keep at the left
@@ -310,6 +310,7 @@ spawn-sh-at-startup "exec ~/.config/niri/workspace watch"
 // spawn-sh-at-startup "qs -c ~/source/qs/MyAwesomeShell"
 
 hotkey-overlay {
+    hide-not-bound
     // Uncomment this line to disable the "Important Hotkeys" pop-up at startup.
     // skip-at-startup
 }
@@ -428,23 +429,23 @@ binds {
     // Example volume keys mappings for PipeWire & WirePlumber.
     // The allow-when-locked=true property makes them work even when the session is locked.
     // Using spawn-sh allows to pass multiple arguments together with the command.
-    XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"; }
-    XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
-    XF86AudioMute        allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
-    XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
+    XF86AudioRaiseVolume allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"; }
+    XF86AudioLowerVolume allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
+    XF86AudioMute        allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
+    XF86AudioMicMute     allow-when-locked=true hotkey-overlay-title=null { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
 
     // Example brightness key mappings for brightnessctl.
     // You can use regular spawn with multiple arguments too (to avoid going through "sh"),
     // but you need to manually put each argument in separate "" quotes.
-    XF86MonBrightnessUp allow-when-locked=true { spawn "brightnessctl" "set" "+5%"; }
-    XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "set" "5%-"; }
-    XF86Eject { spawn "eject" "-T"; }
+    XF86MonBrightnessUp allow-when-locked=true hotkey-overlay-title=null { spawn "brightnessctl" "set" "+5%"; }
+    XF86MonBrightnessDown allow-when-locked=true hotkey-overlay-title=null { spawn "brightnessctl" "set" "5%-"; }
+    XF86Eject hotkey-overlay-title=null { spawn "eject" "-T"; }
 
     // Media control keys for playerctl
-    XF86AudioMedia allow-when-locked=true { spawn "playerctl" "play-pause"; }
-    XF86AudioPlay  allow-when-locked=true { spawn "playerctl" "play-pause"; }
-    XF86AudioPrev  allow-when-locked=true { spawn "playerctl" "previous"; }
-    XF86AudioNext  allow-when-locked=true { spawn "playerctl" "next"; }
+    XF86AudioMedia allow-when-locked=true hotkey-overlay-title=null { spawn "playerctl" "play-pause"; }
+    XF86AudioPlay  allow-when-locked=true hotkey-overlay-title=null { spawn "playerctl" "play-pause"; }
+    XF86AudioPrev  allow-when-locked=true hotkey-overlay-title=null { spawn "playerctl" "previous"; }
+    XF86AudioNext  allow-when-locked=true hotkey-overlay-title=null { spawn "playerctl" "next"; }
 
     // Open/close the Overview: a zoomed-out view of workspaces and windows.
     // You can also move the mouse into the top-left hot corner,
@@ -487,28 +488,6 @@ binds {
     Mod+Shift+K     { move-window-up; }
     Mod+Shift+L     { move-column-right; }
 
-    Mod+Alt+Left  { focus-monitor-left; }
-    Mod+Alt+Down  { focus-monitor-down; }
-    Mod+Alt+Up    { focus-monitor-up; }
-    Mod+Alt+Right { focus-monitor-right; }
-
-    Mod+Shift+Ctrl+Left  { move-column-to-monitor-left; }
-    Mod+Shift+Ctrl+Down  { move-column-to-monitor-down; }
-    Mod+Shift+Ctrl+Up    { move-column-to-monitor-up; }
-    Mod+Shift+Ctrl+Right { move-column-to-monitor-right; }
-    Mod+Shift+Ctrl+H     { move-column-to-monitor-left; }
-    Mod+Shift+Ctrl+J     { move-column-to-monitor-down; }
-    Mod+Shift+Ctrl+K     { move-column-to-monitor-up; }
-    Mod+Shift+Ctrl+L     { move-column-to-monitor-right; }
-
-    // Alternatively, there are commands to move just a single window:
-    // Mod+Shift+Ctrl+Left  { move-window-to-monitor-left; }
-    // ...
-
-    // And you can also move a whole workspace to another monitor:
-    // Mod+Shift+Ctrl+Left  { move-workspace-to-monitor-left; }
-    // ...
-
     Mod+Page_Down      { focus-workspace-down; }
     Mod+Page_Up        { focus-workspace-up; }
     Mod+Ctrl+Page_Down { move-column-to-workspace-down; }
@@ -520,7 +499,7 @@ binds {
 
     Mod+Shift+Page_Down { move-workspace-down; }
     Mod+Shift+Page_Up   { move-workspace-up; }
-    Mod+Shift+I         { spawn-sh "~/.config/niri/toggle-audio2text.sh"; }
+    Mod+Shift+I hotkey-overlay-title="Toggle dictation" { spawn-sh "~/.config/niri/toggle-audio2text.sh"; }
 
     // Similarly, you can bind touchpad scroll "ticks".
     // Touchpad scrolling is continuous, so for these binds it is split into
@@ -532,55 +511,56 @@ binds {
     // Mod+TouchpadScrollUp   { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.02-"; }
 
     // Numeric labels are created on demand, independently of physical position.
-    Mod+1 { spawn-sh "~/.config/niri/workspace focus 1"; }
-    Mod+2 { spawn-sh "~/.config/niri/workspace focus 2"; }
-    Mod+3 { spawn-sh "~/.config/niri/workspace focus 3"; }
-    Mod+4 { spawn-sh "~/.config/niri/workspace focus 4"; }
-    Mod+5 { spawn-sh "~/.config/niri/workspace focus 5"; }
-    Mod+6 { spawn-sh "~/.config/niri/workspace focus 6"; }
-    Mod+7 { spawn-sh "~/.config/niri/workspace focus 7"; }
-    Mod+8 { spawn-sh "~/.config/niri/workspace focus 8"; }
-    Mod+9 { spawn-sh "~/.config/niri/workspace focus 9"; }
-    Mod+0 { spawn-sh "~/.config/niri/workspace focus 10"; }
+    Mod+1 hotkey-overlay-title="Switch workspace (1–9, 0 for 10)" { spawn-sh "~/.config/niri/workspace focus 1"; }
+    Mod+2 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace focus 2"; }
+    Mod+3 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace focus 3"; }
+    Mod+4 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace focus 4"; }
+    Mod+5 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace focus 5"; }
+    Mod+6 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace focus 6"; }
+    Mod+7 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace focus 7"; }
+    Mod+8 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace focus 8"; }
+    Mod+9 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace focus 9"; }
+    Mod+0 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace focus 10"; }
     Mod+Tab { focus-workspace-previous; }
 
-    Mod+Shift+1 { spawn-sh "~/.config/niri/workspace send 1"; }
-    Mod+Shift+2 { spawn-sh "~/.config/niri/workspace send 2"; }
-    Mod+Shift+3 { spawn-sh "~/.config/niri/workspace send 3"; }
-    Mod+Shift+4 { spawn-sh "~/.config/niri/workspace send 4"; }
-    Mod+Shift+5 { spawn-sh "~/.config/niri/workspace send 5"; }
-    Mod+Shift+6 { spawn-sh "~/.config/niri/workspace send 6"; }
-    Mod+Shift+7 { spawn-sh "~/.config/niri/workspace send 7"; }
-    Mod+Shift+8 { spawn-sh "~/.config/niri/workspace send 8"; }
-    Mod+Shift+9 { spawn-sh "~/.config/niri/workspace send 9"; }
-    Mod+Shift+0 { spawn-sh "~/.config/niri/workspace send 10"; }
+    Mod+Shift+1 hotkey-overlay-title="Send to workspace (1–9, 0 for 10)" { spawn-sh "~/.config/niri/workspace send 1"; }
+    Mod+Shift+2 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace send 2"; }
+    Mod+Shift+3 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace send 3"; }
+    Mod+Shift+4 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace send 4"; }
+    Mod+Shift+5 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace send 5"; }
+    Mod+Shift+6 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace send 6"; }
+    Mod+Shift+7 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace send 7"; }
+    Mod+Shift+8 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace send 8"; }
+    Mod+Shift+9 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace send 9"; }
+    Mod+Shift+0 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace send 10"; }
 
-    Mod+Ctrl+1 { spawn-sh "~/.config/niri/workspace follow 1"; }
-    Mod+Ctrl+2 { spawn-sh "~/.config/niri/workspace follow 2"; }
-    Mod+Ctrl+3 { spawn-sh "~/.config/niri/workspace follow 3"; }
-    Mod+Ctrl+4 { spawn-sh "~/.config/niri/workspace follow 4"; }
-    Mod+Ctrl+5 { spawn-sh "~/.config/niri/workspace follow 5"; }
-    Mod+Ctrl+6 { spawn-sh "~/.config/niri/workspace follow 6"; }
-    Mod+Ctrl+7 { spawn-sh "~/.config/niri/workspace follow 7"; }
-    Mod+Ctrl+8 { spawn-sh "~/.config/niri/workspace follow 8"; }
-    Mod+Ctrl+9 { spawn-sh "~/.config/niri/workspace follow 9"; }
-    Mod+Ctrl+0 { spawn-sh "~/.config/niri/workspace follow 10"; }
+    Mod+Ctrl+1 hotkey-overlay-title="Send and follow to workspace (1–9, 0 for 10)" { spawn-sh "~/.config/niri/workspace follow 1"; }
+    Mod+Ctrl+2 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace follow 2"; }
+    Mod+Ctrl+3 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace follow 3"; }
+    Mod+Ctrl+4 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace follow 4"; }
+    Mod+Ctrl+5 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace follow 5"; }
+    Mod+Ctrl+6 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace follow 6"; }
+    Mod+Ctrl+7 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace follow 7"; }
+    Mod+Ctrl+8 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace follow 8"; }
+    Mod+Ctrl+9 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace follow 9"; }
+    Mod+Ctrl+0 hotkey-overlay-title=null { spawn-sh "~/.config/niri/workspace follow 10"; }
 
-    Mod+BracketLeft  { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
-    Mod+BracketRight { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"; }
-    Mod+Backslash { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
-    Mod+Comma  { spawn "playerctl" "previous"; }
-    Mod+Period { spawn "playerctl" "next"; }
-    Mod+Slash  { spawn "playerctl" "play-pause"; }
+    Mod+BracketLeft  hotkey-overlay-title=null { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
+    Mod+BracketRight hotkey-overlay-title=null { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"; }
+    Mod+Backslash hotkey-overlay-title=null { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
+    Mod+Comma  hotkey-overlay-title=null { spawn "playerctl" "previous"; }
+    Mod+Period hotkey-overlay-title=null { spawn "playerctl" "next"; }
+    Mod+Slash  hotkey-overlay-title=null { spawn "playerctl" "play-pause"; }
 
     Mod+R { switch-preset-column-width; }
     // Cycling through the presets in reverse order is also possible.
     // Mod+R { switch-preset-column-width-back; }
-    Mod+Shift+R { spawn "niri" "msg" "action" "load-config-file"; }
-    Mod+Shift+C { spawn "niri" "msg" "action" "load-config-file"; }
+    Mod+Shift+R hotkey-overlay-title=null { spawn "niri" "msg" "action" "load-config-file"; }
+    Mod+Shift+C hotkey-overlay-title=null { spawn "niri" "msg" "action" "load-config-file"; }
     Mod+Ctrl+R { reset-window-height; }
     Mod+F { maximize-column; }
     Mod+Shift+F { fullscreen-window; }
+    Mod+B hotkey-overlay-title="Toggle side-by-side comparison" { spawn-sh "python3 ~/.config/niri/compare-layout"; }
 
     // Expand the focused column to space not taken up by other fully visible columns.
     // Makes the column "fill the rest of the space".
@@ -643,6 +623,6 @@ binds {
     Mod+Shift+E { quit; }
     Ctrl+Alt+Delete { quit; }
 
-    Mod+Shift+P { spawn-sh "mkdir -p ~/Pictures && niri msg action screenshot --path \"$HOME/Pictures/Screenshot-$(date +%Y%m%d-%H%M%S).png\""; }
+    Mod+Shift+P hotkey-overlay-title=null { spawn-sh "mkdir -p ~/Pictures && niri msg action screenshot --path \"$HOME/Pictures/Screenshot-$(date +%Y%m%d-%H%M%S).png\""; }
 
 }
