@@ -27,6 +27,7 @@ services:
     # 403 without this. --public-url adds the real browser origin to the set.
     command: ["--host", "0.0.0.0", "--no-browser", "--public-url", "http://127.0.0.1:8585"]
     environment:
+      AGENTSVIEW_REQUIRE_AUTH: "false"
       CLAUDE_PROJECTS_DIR: /agents/claude
       CODEX_SESSIONS_DIR: /agents/codex
       DEEPSEEK_HARNESS_SESSIONS_DIR: /agents/deepseek-harness

@@ -227,3 +227,5 @@ compose/**/.env
 /freerdp/server
 /samba/hpm125.auth
 /GIMP/3.2
+/browser-harness
+/browseruse
