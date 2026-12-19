@@ -209,6 +209,9 @@ ikanban
 # Per-service Docker Compose env files hold credentials (e.g. the Kookeey
 # upstream URL). The committed .env.example in each service dir is the template.
 compose/**/.env
+# Runtime state and encryption keys for the ARTEX stack.
+/compose/artex/data/
+/compose/artex/keys/
 # Staged FRP credential rotation files contain deployment secrets.
 /compose/frpc/.rotation/
 /Claude

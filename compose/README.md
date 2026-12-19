@@ -16,6 +16,7 @@ docker compose -f compose/<service>/compose.yaml up -d
 | ------- | ----- | ---- | -------- |
 | [`iread/`](iread/) | `ghcr.io/isomoes/iread:latest` | `127.0.0.1:9999` | `systemd/user/iread.service` |
 | [`agentsview/`](agentsview/) | `ghcr.io/kenn-io/agentsview:latest` | `127.0.0.1:8585` | `systemd/user/agentsview.service` |
+| [`artex/`](artex/) | `ghcr.io/baarai/artex:latest` + runner/worker/egress images | console `127.0.0.1:8787`, proxy `127.0.0.1:8788` | — (new) |
 | [`kookeey-bridge/`](kookeey-bridge/) | `gogost/gost` | HTTP `127.0.0.1:10011`, SOCKS5 `127.0.0.1:10012` | — (new) |
 | [`frpc/`](frpc/) | `snowdreamtech/frpc` | host netns (dials out to `frps`) | — (new) |
 | [`caddy/`](caddy/) | `caddy:2-alpine` | HTTP `127.0.0.1:80` via host netns | Friendly `*.localhost` URLs |
@@ -48,6 +49,7 @@ Configured routes:
 - `http://ikanban.localhost` → `127.0.0.1:9090`
 - `http://iread.localhost` → `127.0.0.1:9999`
 - `http://agentsview.localhost` → `127.0.0.1:8585`
+- `http://artex.localhost` → `127.0.0.1:8787`
 - `http://daed.localhost` → `127.0.0.1:2023`
 
 Every route accepts only loopback clients and either its own `*.localhost`
@@ -108,6 +110,29 @@ host port differs (8585), every `/api/*` call 403s unless the server is started
 with `--public-url http://127.0.0.1:8585` to register the real browser origin.
 Add a source dir by mounting it read-only under `/agents/<name>` and setting the
 matching `*_DIR` env (see the upstream `docker-compose.prod.yaml`).
+
+### artex
+
+ARTEX runs from the published GHCR images via the upstream
+`docker-compose.ghcr.yml` stack, checked in here as `compose.yaml` with the
+project name pinned to `artex`. `.env` holds `POSTGRES_PASSWORD` and
+`ARTEX_RUNNER_TOKEN`; `data/` and `keys/` are runtime state and are gitignored
+(`keys/secret.key` is required to decrypt stored secrets, so back it up with
+the PostgreSQL volume).
+
+```sh
+docker compose -f ~/.config/compose/artex/compose.yaml up -d
+# → http://localhost:8787
+docker compose -f ~/.config/compose/artex/compose.yaml logs artex | grep "Setup token"
+```
+
+To update the prebuilt images (the `build-only` profile pulls the per-task
+worker and egress-proxy images too):
+
+```sh
+docker compose -f ~/.config/compose/artex/compose.yaml --profile build-only pull
+docker compose -f ~/.config/compose/artex/compose.yaml up -d
+```
 
 ### kookeey-bridge
 

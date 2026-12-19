@@ -71,3 +71,10 @@ http://agentsview.localhost {
 		}
 	}
 }
+
+http://artex.localhost {
+	route {
+		import local_request_guard http://artex.localhost
+		reverse_proxy 127.0.0.1:8787
+	}
+}
